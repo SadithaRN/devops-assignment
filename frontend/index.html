@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Task Manager</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 600px;
+      margin: 40px auto;
+      padding: 20px;
+      background: #f0f0f0;
+    }
+    h1 { color: #333; }
+    .input-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    input {
+      flex: 1;
+      padding: 10px;
+      font-size: 16px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+    button {
+      padding: 10px 18px;
+      background: #007bff;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 15px;
+    }
+    button:hover { background: #0056b3; }
+    .task {
+      background: white;
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin: 8px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .done { text-decoration: line-through; color: #999; }
+    .del-btn { background: #dc3545; padding: 6px 12px; font-size: 13px; }
+  </style>
+</head>
+<body>
+
+  <h1>My Task Manager</h1>
+
+  <div class="input-row">
+    <input type="text" id="taskInput" placeholder="Type a task here..." />
+    <button onclick="addTask()">Add</button>
+  </div>
+
+  <div id="taskList"></div>
+
+  <script>
+    // This is where your backend server is running
+    const API = 'http://localhost:3000';
+
+    // Load all tasks when the page opens
+    async function loadTasks() {
+      const res = await fetch(API + '/tasks');
+      const tasks = await res.json();
+
+      document.getElementById('taskList').innerHTML = tasks.map(task => `
+        <div class="task">
+          <span
+            class="${task.completed ? 'done' : ''}"
+            onclick="toggleTask(${task.id}, ${!task.completed})"
+            style="cursor:pointer; flex:1"
+          >
+            ${task.title}
+          </span>
+          <button class="del-btn" onclick="deleteTask(${task.id})">Delete</button>
+        </div>
+      `).join('');
+    }
+
+    // Add a new task
+    async function addTask() {
+      const title = document.getElementById('taskInput').value.trim();
+      if (!title) return;
+
+      await fetch(API + '/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title })
+      });
+
+      document.getElementById('taskInput').value = '';
+      loadTasks();
+    }
+
+    // Mark a task as done or not done
+    async function toggleTask(id, completed) {
+      await fetch(API + '/tasks/' + id, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ completed })
+      });
+      loadTasks();
+    }
+
+    // Delete a task
+    async function deleteTask(id) {
+      await fetch(API + '/tasks/' + id, { method: 'DELETE' });
+      loadTasks();
+    }
+
+    // Run when page loads
+    loadTasks();
+  </script>
+
+</body>
+</html>
