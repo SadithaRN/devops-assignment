@@ -2,29 +2,22 @@ version: '3.8'
 
 services:
 
-  db:
-    image: postgres:15
-    environment:
-      POSTGRES_DB: taskdb
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: yourpassword
+  mongo:
+    image: mongo:6
     ports:
-      - "5432:5432"
+      - "27017:27017"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - mongodata:/data/db
 
   backend:
     build: ./backend
     ports:
       - "3000:3000"
     environment:
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_NAME: taskdb
-      DB_USER: postgres
-      DB_PASSWORD: yourpassword
+      MONGO_URI: mongodb://mongo:27017/taskdb
+      PORT: 3000
     depends_on:
-      - db
+      - mongo
 
 volumes:
-  pgdata:
+  mongodata:

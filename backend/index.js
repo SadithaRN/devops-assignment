@@ -1,5 +1,7 @@
+globalThis.crypto = require('crypto').webcrypto;
+
 const express = require('express');
-const { Pool } = require('pg');
+const mongoose = require('mongoose');
 const cors = require('cors');
 require('dotenv').config();
 
@@ -7,83 +9,73 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Connect to the database
-const pool = new Pool({
-  host: process.env.DB_HOST,
-  port: process.env.DB_PORT,
-  database: process.env.DB_NAME,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
+// --- Connect to MongoDB ---
+mongoose.connect(process.env.MONGO_URI)
+  .then(() => console.log('Connected to MongoDB'))
+  .catch(err => console.error('MongoDB connection error:', err));
+
+// --- Define what a Task looks like ---
+const taskSchema = new mongoose.Schema({
+  title: { type: String, required: true },
+  completed: { type: Boolean, default: false },
+  created_at: { type: Date, default: Date.now }
 });
 
-// Create the tasks table when server starts (if it doesn't exist yet)
-pool.query(`
-  CREATE TABLE IF NOT EXISTS tasks (
-    id SERIAL PRIMARY KEY,
-    title VARCHAR(255) NOT NULL,
-    completed BOOLEAN DEFAULT false,
-    created_at TIMESTAMP DEFAULT NOW()
-  )
-`).then(() => console.log('Database ready'));
+const Task = mongoose.model('Task', taskSchema);
+// This creates a "tasks" collection in MongoDB automatically
 
 // --- THE 4 OPERATIONS ---
 
-// 1. GET all tasks (Read)
+// 1. GET all tasks
 app.get('/tasks', async (req, res) => {
   try {
-    const result = await pool.query('SELECT * FROM tasks ORDER BY created_at DESC');
-    res.json(result.rows);
+    const tasks = await Task.find().sort({ created_at: -1 });
+    res.json(tasks);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// 2. POST a new task (Create)
+// 2. POST - create a new task
 app.post('/tasks', async (req, res) => {
-  const { title } = req.body;
   try {
-    const result = await pool.query(
-      'INSERT INTO tasks (title) VALUES ($1) RETURNING *',
-      [title]
-    );
-    res.status(201).json(result.rows[0]);
+    const task = new Task({ title: req.body.title });
+    await task.save();
+    res.status(201).json(task);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// 3. PUT - update a task (Update)
+// 3. PUT - update a task (mark complete/incomplete)
 app.put('/tasks/:id', async (req, res) => {
-  const { id } = req.params;
-  const { completed } = req.body;
   try {
-    const result = await pool.query(
-      'UPDATE tasks SET completed=$1 WHERE id=$2 RETURNING *',
-      [completed, id]
+    const task = await Task.findByIdAndUpdate(
+      req.params.id,
+      { completed: req.body.completed },
+      { new: true }
     );
-    res.json(result.rows[0]);
+    res.json(task);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// 4. DELETE a task (Delete)
+// 4. DELETE - remove a task
 app.delete('/tasks/:id', async (req, res) => {
-  const { id } = req.params;
   try {
-    await pool.query('DELETE FROM tasks WHERE id=$1', [id]);
+    await Task.findByIdAndDelete(req.params.id);
     res.json({ message: 'Deleted' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// Health check - just confirms server is running
+// Health check
 app.get('/health', (req, res) => {
   res.json({ status: 'OK' });
 });
 
-// Start the server
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
 

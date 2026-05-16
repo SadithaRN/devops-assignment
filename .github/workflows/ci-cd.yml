@@ -28,11 +28,7 @@ jobs:
           cd backend
           npm test
         env:
-          DB_HOST: localhost
-          DB_PORT: 5432
-          DB_NAME: taskdb
-          DB_USER: postgres
-          DB_PASSWORD: testpassword
+          MONGO_URI: mongodb://localhost:27017/taskdb
           PORT: 3000
 
       - name: Step 5 - Build Docker image
